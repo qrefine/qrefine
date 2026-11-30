@@ -26,6 +26,7 @@ class expand(object):
       crystal_symmetry     = self.crystal_symmetry,
       select_within_radius = self.select_within_radius)
     self._add_bonded_copies()
+    self._drop_self_images()
     self.ph_super_sphere = self.SCM.super_sphere_hierarchy
     self.cs_box = self.SCM.cs_super_sphere
 
@@ -89,6 +90,62 @@ class expand(object):
           new_ops.append(new_op)
           break
     SCM.add_copies(ops = new_ops)
+
+  def _drop_self_images(self, tolerance=0.5):
+    """
+    Take out of the super sphere the symmetry copies of a residue that are
+    the residue itself: one with an atom on a symmetry element (a water O on
+    a rotation axis). The super cell is made of whole copies of the model,
+    one per operator, and an operator of the site symmetry of such an atom,
+    needed for other atoms, puts a copy of the atom on the atom and the
+    rest of its residue (the water H) next to it; likewise at every
+    equivalent position, where several copies coincide. The sphere would
+    hold the residue two or more times in one place (5hqi HOH B 433 on a
+    3-fold: QM energy NaN). The first copy at each position stays (the
+    master's own before any other); the others leave the sphere as whole
+    residues, and stay in the super cell with keep_selection False.
+    tolerance: as cctbx.crystal.super_cell.get_siiu's min_distance_sym_equiv,
+    the distance (A) below which two equivalents of an atom are one atom.
+    Returns the number of residue copies dropped.
+    """
+    SCM = self.SCM
+    atoms = self.pdb_hierarchy.atoms()
+    n = atoms.size()
+    if(n == 0): return 0
+    sps = self.crystal_symmetry.special_position_settings(
+      min_distance_sym_equiv = tolerance)
+    special = sps.site_symmetry_table(
+      sites_cart = atoms.extract_xyz()).special_position_indices()
+    if(special.size() == 0): return 0
+    sites = SCM.super_cell_hierarchy.atoms().extract_xyz()
+    n_copies = sites.size() // n
+    assert sites.size() == n * n_copies
+    keep = SCM.keep_selection
+    tolerance_sq = tolerance**2
+    n_dropped = 0
+    for j in special:
+      residue = atoms[j].parent().parent().atoms().extract_i_seq()
+      first = [] # the sites of atom j in the copies that stay
+      for k in range(n_copies):
+        i = k*n + j
+        if(not keep[i]): continue
+        site = sites[i]
+        duplicate = False
+        for other in first:
+          d_sq = sum([(a-b)**2 for a, b in zip(site, other)])
+          if(d_sq < tolerance_sq):
+            duplicate = True
+            break
+        if(duplicate):
+          keep.set_selected(residue + k*n, False)
+          n_dropped += 1
+        else:
+          first.append(site)
+    if(n_dropped > 0):
+      SCM.super_sphere_hierarchy = SCM.super_cell_hierarchy.select(
+        keep, copy_atoms=True)
+      SCM.super_sphere_hierarchy.atoms().reset_i_seq()
+    return n_dropped
 
   def update(self, sites_cart=None):
     if(sites_cart is not None):

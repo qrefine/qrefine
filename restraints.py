@@ -262,6 +262,40 @@ class from_cctbx(object):
         sites_cart=sites_cart, compute_gradients=True)
     return es.target, es.gradients
 
+def _check_engine_result(engine, ph, charge, engine_name):
+  """
+  Sorry if the engine returned an energy or forces that are not finite
+  numbers (NaN from a machine-learned potential on a geometry or charge far
+  from what it was trained on, for example), naming the size and charge of
+  the QM system and its closest pair of atoms; anything else downstream
+  (weights, structure factors) would fail on them with an unrelated message.
+  ph: the hierarchy of the QM system (caps included).
+  """
+  import numpy
+  ok = (numpy.isfinite(engine.energy_free) and
+        numpy.all(numpy.isfinite(numpy.asarray(engine.forces))))
+  if(ok): return
+  atoms = ph.atoms()
+  sites = atoms.extract_xyz()
+  closest = None
+  if(sites.size() > 1):
+    from scipy.spatial import cKDTree
+    xyz = sites.as_numpy_array()
+    d, j = cKDTree(xyz).query(xyz, k=2)
+    i = int(numpy.argmin(d[:,1]))
+    closest = (atoms[i].id_str(), atoms[int(j[i,1])].id_str(), d[i,1])
+  n_bad = int(numpy.count_nonzero(~numpy.isfinite(numpy.asarray(
+    engine.forces)).all(axis=1)))
+  msg = ("QM engine '%s' returned an energy or forces that are not finite "
+    "numbers (energy %s, %d of %d atoms without finite forces) for a QM "
+    "system of %d atoms with total charge %s." % (engine_name,
+    str(engine.energy_free), n_bad, atoms.size(), atoms.size(), str(charge)))
+  if(closest is not None):
+    msg += " Closest pair of atoms: %s - %s, %.2f A." % closest
+  msg += (" Usual causes: overlapping or badly clashing atoms, a wrong total "
+    "charge, or chemistry outside the engine's range.")
+  raise Sorry(msg)
+
 class from_qm(object):
   """
   QM restraints. file_name: the scratch model written before each
@@ -424,6 +458,8 @@ class from_qm(object):
                           define_str   = '', # for Turbomole
       )
     os.chdir(cwd)
+    _check_engine_result(engine = self.qm_engine, ph = ph, charge = qm_charge,
+      engine_name = self.qm_engine_name)
     if self.qm_addon is not None:
       tool_e,tool_g= qr_tools.qm_toolbox(atoms,
                               charge=qm_charge,

@@ -156,19 +156,24 @@ def test_water_altloc_h():
     has=["S HOH 1", "missing hydrogen"])
 
 def test_check_model_elements():
+  # either AIMNet2 package (qrefine.plugin.ase.aimnet2_qr takes both)
   try:
-    import aimnet2calc
+    import aimnet
   except Exception:
-    print("test_check_model_elements: aimnet2calc not importable, skipped")
-    return
+    try:
+      import aimnet2calc
+    except Exception:
+      print("test_check_model_elements: no aimnet or aimnet2calc, skipped")
+      return
   f = variant([
     "HETATM   25 ZN    ZN Z   1      10.000  10.000  10.000  1.00  8.00"
     "          ZN"], "zn.pdb")
   p = finalized(engine="aimnet2")
   assert p.restraints == "qm"
   api.check_model(get_model("capped.pdb"), p)
+  # the residues with the element and what the engine supports are named
   assert_sorry(api.check_model, get_model(f), p,
-    has=["Zn", "restraints=cctbx"])
+    has=["Zn", "Z ZN 1", "C, H, N, O, S, Se", "restraints=cctbx"])
   # blank element column (old PDB files; processing fills it in, so blank
   # it on the processed model): the element comes from the atom name, passes
   m = get_model("capped.pdb")
@@ -201,12 +206,121 @@ def test_crystal_neighbours():
   assert_sorry(api.check_model, m, p, has="Symmetry-related")
   api.check_model(m, p, has_map=True)
 
+# 5hqi chain B 26-30, conformer A, without H: TYR-THR-HZP-LYS-THR with LYS 29
+# cut at CB and THR 30 reduced to its N; HZP is a modified amino acid inside
+# the chain (its dictionary is the free molecule's, with OXT and H on N).
+pdb_str_hzp = """\
+CRYST1   60.000   60.000   60.000  90.00  90.00  90.00 P 1
+ATOM      2  N   TYR B  26      -2.342 -21.479   3.484  1.00 10.37           N
+ATOM      3  CA  TYR B  26      -3.010 -22.493   2.693  1.00 10.48           C
+ATOM      4  C   TYR B  26      -2.813 -23.812   3.443  1.00 12.40           C
+ATOM      5  O   TYR B  26      -1.728 -24.404   3.409  1.00 12.86           O
+ATOM      6  CB  TYR B  26      -2.402 -22.546   1.289  1.00 11.29           C
+ATOM      7  CG  TYR B  26      -3.029 -23.594   0.448  1.00 10.45           C
+ATOM      8  CD1 TYR B  26      -4.357 -23.473   0.085  1.00 14.65           C
+ATOM      9  CD2 TYR B  26      -2.309 -24.670  -0.003  1.00  9.30           C
+ATOM     10  CE1 TYR B  26      -4.986 -24.423  -0.672  1.00 12.88           C
+ATOM     11  CE2 TYR B  26      -2.928 -25.643  -0.781  1.00 11.71           C
+ATOM     12  CZ  TYR B  26      -4.278 -25.498  -1.118  1.00 12.99           C
+ATOM     13  OH  TYR B  26      -4.927 -26.426  -1.887  1.00 16.84           O
+ATOM     14  N   THR B  27      -3.860 -24.230   4.154  1.00 13.66           N
+ATOM     15  CA  THR B  27      -3.824 -25.410   4.993  1.00 17.40           C
+ATOM     16  C   THR B  27      -4.923 -26.353   4.565  1.00 17.17           C
+ATOM     17  O   THR B  27      -6.011 -26.364   5.137  1.00 20.26           O
+ATOM     18  CB  THR B  27      -4.087 -25.038   6.468  1.00 25.10           C
+ATOM     19  OG1 THR B  27      -5.309 -24.287   6.564  1.00 28.22           O
+ATOM     20  CG2 THR B  27      -2.929 -24.197   7.034  1.00 26.78           C
+HETATM   21  N   HZP B  28      -4.656 -27.158   3.562  1.00 16.88           N
+HETATM   22  CA  HZP B  28      -5.732 -27.934   2.928  1.00 17.59           C
+HETATM   23  C   HZP B  28      -6.174 -29.141   3.748  1.00 19.11           C
+HETATM   24  O   HZP B  28      -7.253 -29.679   3.533  1.00 22.96           O
+HETATM   25  CB  HZP B  28      -5.117 -28.376   1.605  1.00 17.79           C
+HETATM   26  CG  HZP B  28      -3.617 -28.381   1.907  1.00 19.76           C
+HETATM   27  CD  HZP B  28      -3.464 -27.105   2.712  1.00 18.26           C
+HETATM   28  OD1 HZP B  28      -3.369 -29.542   2.678  1.00 23.23           O
+ATOM     29  N   LYS B  29      -5.329 -29.573   4.669  1.00 26.77           N
+ATOM     30  CA  LYS B  29      -5.629 -30.751   5.468  1.00 34.41           C
+ATOM     31  C   LYS B  29      -6.449 -30.265   6.656  1.00 40.75           C
+ATOM     32  O   LYS B  29      -6.426 -29.074   6.983  1.00 43.69           O
+ATOM     33  CB  LYS B  29      -4.339 -31.457   5.924  1.00 32.96           C
+ATOM     34  N   THR B  30      -7.184 -31.176   7.288  1.00 43.90           N
+END
+"""
+
+def test_check_model_dictionary_named_caps():
+  """
+  reduce2 qmready=true caps THR 30 N with H2, a dictionary name (no
+  capping_h in that residue), and HZP 28 misses the OXT and the H on N its
+  dictionary has because it is peptide-linked on both sides: neither is a
+  truncated residue without caps or a residue with missing H (both were
+  refused, 5hqi).
+  """
+  open("hzp_in.pdb", "w").write(pdb_str_hzp)
+  assert easy_run.call(
+    "mmtbx.reduce2 qmready=true hzp_in.pdb > hzp_reduce2.log") == 0
+  capped = glob.glob("hzp_inH_charge*.pdb")
+  assert len(capped) == 1, capped
+  m = get_model(capped[0])
+  names = [a.name.strip() for a in m.get_hierarchy().atoms()
+    if a.parent().parent().resseq_as_int() == 30]
+  assert sorted(names) == ["H", "H2", "N"], names
+  api.check_model(m, finalized(engine="mopac"))
+  # the H of HZP CA removed: a missing H of that residue only
+  h = m.get_hierarchy()
+  for a in h.atoms():
+    if(a.name.strip() == "HA" and a.parent().resname == "HZP"):
+      a.parent().remove_atom(a)
+  h.write_pdb_or_mmcif_file(target_filename="hzp_no_ha.pdb",
+    crystal_symmetry=m.crystal_symmetry())
+  e = assert_sorry(api.check_model, get_model("hzp_no_ha.pdb"),
+    finalized(engine="mopac"), has=["B HZP 28", "missing hydrogen"])
+  assert e.find("THR") < 0, e
+
+def test_check_model_cannot_be_capped():
+  """
+  A sulfate without two of its O: reduce2 qmready=true does not cap the S
+  (listed as Not capped), so pointing to reduce2 would not help (1g6x).
+  """
+  f = variant([
+    "HETATM   25  S   SO4 Z   1      10.000  10.000  10.000  1.00  8.00"
+    "           S",
+    "HETATM   26  O1  SO4 Z   1      11.022   9.151  10.705  1.00  8.00"
+    "           O",
+    "HETATM   27  O3  SO4 Z   1      10.742  10.761   8.954  1.00  8.00"
+    "           O"], "so4.pdb")
+  e = assert_sorry(api.check_model, get_model(f), finalized(engine="mopac"),
+    has=["cannot be capped", "SO4 Z 1 S", "Not capped"])
+  assert e.find("run mmtbx.reduce2") < 0, e
+
+def test_engine_result_not_finite():
+  """
+  restraints._check_engine_result: Sorry naming the closest pair of atoms
+  when the engine returns NaN (two atoms in one place), nothing otherwise.
+  """
+  import numpy
+  from libtbx import group_args
+  from qrefine import restraints
+  ph = iotbx.pdb.input(file_name="capped.pdb").construct_hierarchy()
+  n = ph.atoms_size()
+  ok = group_args(energy_free = -1.0, forces = numpy.zeros((n, 3)))
+  restraints._check_engine_result(engine=ok, ph=ph, charge=0,
+    engine_name="mopac")
+  atoms = ph.atoms()
+  atoms[1].set_xyz(atoms[0].xyz)
+  forces = numpy.zeros((n, 3)); forces[0, 0] = numpy.nan
+  for bad in [group_args(energy_free = numpy.nan, forces = forces),
+              group_args(energy_free = -1.0,      forces = forces)]:
+    assert_sorry(restraints._check_engine_result, engine=bad, ph=ph,
+      charge=0, engine_name="mopac", has=["not finite", "Closest pair",
+      atoms[0].id_str(), atoms[1].id_str(), "0.00 A"])
+
 def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   """
   api.check_engine (engine availability) and api.check_model (altloc
   completion; with restraints=qm: caps, missing H and water H, elements the
   engine supports, crystal neighbours) raise Sorry naming the offenders and
-  the preparation command.
+  the preparation command; restraints._check_engine_result (NaN from the
+  engine).
   Fixture: the tst_173 ARG/SER fragment (ARG 3 truncated at CB) through
   mmtbx.reduce2 qmready=true capping=true (capped.pdb, one cap HCG).
   """
@@ -230,6 +344,9 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   test_altloc_completion()
   test_check_model_cctbx_lenient()
   test_crystal_neighbours()
+  test_check_model_dictionary_named_caps()
+  test_check_model_cannot_be_capped()
+  test_engine_result_not_finite()
 
 if(__name__ == "__main__"):
   run()

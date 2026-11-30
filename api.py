@@ -379,6 +379,54 @@ def _residues_by_key(hierarchy):
         result.setdefault(label + s[1:], (rg, ag.resname))
   return result
 
+def _h_parents(mon_lib_srv):
+  """
+  h_parents(resname) -> {H name: name of the atom it is bonded to} from the
+  restraint dictionary of resname ({} without one), cached by resname.
+  """
+  cache = {}
+  def result(resname):
+    resname = resname.strip()
+    if(resname not in cache):
+      parents = {}
+      try: cc = mon_lib_srv.get_comp_comp_id_direct(resname)
+      except Exception: cc = None
+      if(cc is not None):
+        h = set(a.atom_id.strip() for a in cc.atom_list
+          if a.type_symbol.strip().upper() in ("H", "D"))
+        for b in cc.bond_list:
+          n1, n2 = b.atom_id_1.strip(), b.atom_id_2.strip()
+          if(n1 in h and n2 not in h): parents[n1] = n2
+          if(n2 in h and n1 not in h): parents[n2] = n1
+      cache[resname] = parents
+    return cache[resname]
+  return result
+
+def _h_is_missing(rg, resname, name, h_parents, bond_table, atoms):
+  """
+  Whether the dictionary H name, absent from residue group rg (resname), is
+  a missing H. It is not when the atom it is bonded to in the dictionary is
+  absent too (a truncated residue: the dangling bonds are check_model's
+  step a), or when that atom is bonded to an atom of another residue in
+  every conformer (a link took the place of the H: the N of a modified
+  amino acid inside a chain, whose dictionary is the free molecule's).
+  bond_table: {i_seq: set(i_seq)} without metal coordination
+  (mmtbx.hydrogens.capping.bond_table); atoms: the model's atoms.
+  """
+  parent = h_parents(resname).get(name.strip())
+  if(parent is None): return True
+  parents = [a for ag in rg.atom_groups() if ag.resname.strip()==resname.strip()
+    for a in ag.atoms() if a.name.strip() == parent]
+  if(len(parents) == 0): return False
+  for a in parents:
+    linked = False
+    for j in bond_table.get(a.i_seq, ()):
+      if(atoms[j].parent().parent().memory_id() != rg.memory_id()):
+        linked = True
+        break
+    if(not linked): return True
+  return False
+
 def _engine_elements(params):
   """Elements the engine supports (set of symbols), None if unrestricted."""
   name = params.quantum.engine_name
@@ -415,9 +463,14 @@ def check_model(model, params, has_map=False):
     - altlocs.handling=conformers with more than one conformer: the model
       must be completed (conformers.check_completed);
     - with restraints=qm:
-      a. no residue with missing heavy atoms unless it carries a capping H
-         (mmtbx.reduce2 qmready=true; its default capping=Auto caps them);
+      a. no atom with a dangling bond (a missing non-H partner whose
+         valence neither a link nor an H fills; mmtbx.reduce2 qmready=true
+         caps them with its default capping=Auto), found as reduce2 finds
+         them (mmtbx.hydrogens.capping.find_dangling_atoms); the ones it
+         cannot cap (a sulfate without two O) are refused separately;
       b. no missing H, every water with two H (mmtbx.reduce2 qmready=true);
+         an H whose parent atom is absent, or bonded to another residue (a
+         link took its place), is not missing (_h_is_missing);
       c. only elements the engine supports (aimnet2, torchani);
       d. without a map and without expansion or clustering: no symmetry
          neighbours within cluster.select_within_radius
@@ -444,25 +497,45 @@ def check_model(model, params, has_map=False):
       else:              label = _residue_label(*rg_rn)
       if(label not in result): result.append(label)
     return result
-  # a. truncated residues without caps
-  missing_heavy = model.missing_atoms_by_residue(include_hydrogens=False)
-  capping = model.selection("capping_h")
+  # a. truncated residues without caps: atoms that mmtbx.reduce2 capping
+  # finds dangling (a bonded non-H atom is missing and the valence is not
+  # filled by a link or by H, caps included). Not by residue: a cap can
+  # carry a dictionary name (H2 on the N of a residue reduced to its N),
+  # and a linked residue misses the leaving atoms of its dictionary (OXT of
+  # a modified amino acid inside a chain) without a dangling bond.
+  from mmtbx.hydrogens import capping
+  dangling = capping.find_dangling_atoms(model)
+  atoms = hierarchy.atoms()
   uncapped = []
-  for k in missing_heavy.keys():
-    rg_rn = by_key.get(k)
-    if(rg_rn is not None):
-      i_seqs = rg_rn[0].atoms().extract_i_seq()
-      if(capping.select(i_seqs).count(True) > 0): continue
-    uncapped.append(k)
+  for record in dangling.records:
+    ag = atoms[record.i_seq].parent()
+    label = _residue_label(ag.parent(), ag.resname)
+    if(label not in uncapped): uncapped.append(label)
+  cannot = ["%s (%s)" % (label, reason) for label, reason in dangling.skipped]
   if(len(uncapped) > 0):
-    l = labels(uncapped)
     raise Sorry("Truncated residues without caps (%d): %s. With "
       "restraints=qm run mmtbx.reduce2 qmready=true on the model first "
-      "(its default capping=Auto caps them)." % (len(l), _listing(l)))
+      "(its default capping=Auto caps them)." % (len(uncapped),
+      _listing(uncapped)))
+  if(len(cannot) > 0):
+    raise Sorry("Truncated residues that cannot be capped (%d): %s. "
+      "mmtbx.reduce2 qmready=true lists them as 'Not capped': a QM "
+      "calculation needs the missing atoms added or the residue removed." % (
+      len(cannot), _listing(cannot)))
+  missing_heavy = model.missing_atoms_by_residue(include_hydrogens=False)
   # b. missing H; water with fewer than two H
   missing_all = model.missing_atoms_by_residue(include_hydrogens=True)
-  missing_h = [k for k, names in missing_all.items()
-    if set(names) - set(missing_heavy.get(k, []))]
+  h_parents = _h_parents(model.get_mon_lib_srv())
+  copy_atoms = h.atoms() # by_key holds the residue groups of the copy
+  missing_h = []
+  for k, names in missing_all.items():
+    names = set(names) - set(missing_heavy.get(k, []))
+    rg_rn = by_key.get(k)
+    if(rg_rn is not None):
+      names = [n for n in names if _h_is_missing(rg=rg_rn[0],
+        resname=rg_rn[1], name=n, h_parents=h_parents,
+        bond_table=dangling.bond_table, atoms=copy_atoms)]
+    if(len(names) > 0): missing_h.append(k)
   get_class = iotbx.pdb.common_residue_names_get_class
   def n_h(atom_groups):
     return sum([[a.element.strip().upper() in ("H", "D")
@@ -486,7 +559,7 @@ def check_model(model, params, has_map=False):
   # c. elements
   supported = _engine_elements(params)
   if(supported is not None):
-    present = set()
+    present = {} # element -> labels of the residues that have it
     for a in hierarchy.atoms():
       e = a.element.strip()
       # blank element column (old PDB files): element implied by the name
@@ -494,12 +567,20 @@ def check_model(model, params, has_map=False):
       if(not e): continue
       e = e.capitalize()
       if(e == "D"): e = "H"
-      present.add(e)
-    unsupported = sorted(present - set(supported))
+      if(e in supported): continue
+      ag = a.parent()
+      label = _residue_label(ag.parent(), ag.resname)
+      residues = present.setdefault(e, [])
+      if(label not in residues): residues.append(label)
+    unsupported = sorted(present.keys())
     if(len(unsupported) > 0):
-      raise Sorry("QM engine '%s' does not support the elements: %s. Use "
-        "another engine or restraints=cctbx." % (
-        params.quantum.engine_name, _listing(unsupported)))
+      where = "; ".join(["%s in %s" % (e, _listing(present[e], n_max=5))
+        for e in unsupported])
+      raise Sorry("QM engine '%s' does not support the elements: %s (%s). It "
+        "supports %s only, and every atom of the model is part of the QM "
+        "calculation. Remove these residues, or use another engine or "
+        "restraints=cctbx." % (params.quantum.engine_name,
+        _listing(unsupported), where, ", ".join(sorted(supported))))
   # d. crystal neighbours
   from qrefine import refine
   refine.check_qm_sees_crystal_neighbours(model=model, params=params,

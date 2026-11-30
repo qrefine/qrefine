@@ -8,7 +8,7 @@ from libtbx.test_utils import approx_equal
 from scitbx.array_family import flex
 from cctbx import crystal
 from cctbx.crystal import super_cell as cctbx_super_cell
-from qrefine import conformers, fragment_capping, qr, refine, restraints
+from qrefine import conformers, qr, refine, restraints
 from qrefine.fragment import fragments
 from qrefine.super_cell import expand
 
@@ -195,6 +195,68 @@ def exercise_bonded_copies(cutoff=2.5):
         e.SCM.super_cell_hierarchy.atoms().extract_xyz(), sites_cart)
   assert n_added > 0
 
+# GLY and a water whose O is on a rotation axis: the 2-fold of P 2 (along b
+# through the origin; the axis maps H1 onto H2) or the 3-fold of P 3 (along
+# c; the H are off the axis, three orientations of occupancy 1/3).
+pdb_str_water_on_axis = """\
+CRYST1   20.000   20.000   20.000  90.00  90.00 %s %s
+ATOM      1  N   GLY A   1       4.000   5.000   4.000  1.00 10.00           N
+ATOM      2  CA  GLY A   1       5.200   5.600   4.500  1.00 10.00           C
+ATOM      3  C   GLY A   1       6.300   4.600   4.800  1.00 10.00           C
+ATOM      4  O   GLY A   1       6.200   3.400   4.600  1.00 10.00           O
+HETATM    5  O   HOH S   1    %s  %s 10.00           O
+HETATM    6  H1  HOH S   1    %s  %s 10.00           H
+HETATM    7  H2  HOH S   1    %s  %s 10.00           H
+END
+"""
+
+def exercise_water_on_axis():
+  """
+  A residue with an atom on a symmetry element is once in the super sphere
+  (expand._drop_self_images): the copies an operator of its site symmetry
+  puts onto it are left out as whole residues, before and after update().
+  Without that the water of 5hqi on a 3-fold was three times in the QM
+  system, the three O in one place (energy NaN).
+  """
+  for cell_and_sg, o, h1, h2, occ_o, occ_h in [
+      (("90.00", "P 1 2 1"),
+       "   0.000   5.000   0.000", "   0.760   5.590   0.000",
+       "  -0.760   5.590   0.000", "0.50", "0.50"),
+      (("120.00", "P 3"),
+       "   0.000   0.000   5.000", "   0.760   0.000   5.590",
+       "  -0.300   0.700   4.300", "1.00", "0.33")]:
+    lines = pdb_str_water_on_axis % (cell_and_sg[0], cell_and_sg[1],
+      o, occ_o, h1, occ_h, h2, occ_h)
+    pdb_inp = iotbx.pdb.input(source_info=None, lines=lines.splitlines())
+    ph = pdb_inp.construct_hierarchy()
+    ph.atoms().reset_i_seq()
+    e = expand(pdb_hierarchy=ph, crystal_symmetry=pdb_inp.crystal_symmetry(),
+      select_within_radius=7)
+    site_o = ph.atoms()[4].xyz
+    def check(sphere):
+      atoms = sphere.atoms()
+      # copies of the model are in the sphere
+      assert atoms.size() > ph.atoms_size(), atoms.size()
+      d = (atoms.extract_xyz() - site_o).norms()
+      near = [a.name.strip() for a, d_ in zip(atoms, d) if d_ < 1.5]
+      assert sorted(near) == ["H1", "H2", "O"], near
+      # the master comes first, unchanged
+      for a, b in zip(ph.atoms(), atoms):
+        assert a.name == b.name and approx_equal(a.xyz, b.xyz)
+    check(e.ph_super_sphere)
+    # the copies left out are still in the super cell, on the water: they
+    # are no bond partners of it (the cappers look for cut bonds there; a
+    # cap on the water O was the result)
+    from mmtbx.hydrogens import capping
+    cut = capping.cut_bonds_by_distance(e.SCM.super_cell_hierarchy,
+      e.SCM.keep_selection)
+    assert 4 not in cut, cut
+    n = e.ph_super_sphere.atoms_size()
+    sites = ph.atoms().extract_xyz()
+    e.update(sites_cart=sites)
+    assert e.ph_super_sphere.atoms_size() == n
+    check(e.ph_super_sphere)
+
 def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   os.makedirs(prefix, exist_ok=True)
   os.chdir(prefix)
@@ -203,6 +265,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   exercise_expansion_restraints()
   exercise_expansion_qm_capping()
   exercise_bonded_copies()
+  exercise_water_on_axis()
 
 if(__name__ == "__main__"):
   run()
