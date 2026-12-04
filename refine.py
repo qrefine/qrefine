@@ -234,6 +234,23 @@ class hd_mapper(object):
       g_all[j] = g_all[i]
     return g_all
 
+def show_mapper_excluded(model, mapper, selection_string, log):
+  """
+  The H that refine.xh_mapper_exclude exempts from the X-H mapper, with
+  their distances to the parent atoms of the restraints as they enter
+  refinement. Sorry if the selection exempts none.
+  """
+  if(mapper.i_h_excluded.size() == 0):
+    raise Sorry("refine.xh_mapper_exclude (%s) selects no H that the X-H "
+      "mapper maps (H or D with exactly one bond in the restraints)."%
+      selection_string)
+  print("X-H mapper: %d H exempt (refine.xh_mapper_exclude), not moved, "
+    "fmodel sees them where they are:"%mapper.i_h_excluded.size(), file=log)
+  atoms = model.get_hierarchy().atoms()
+  for i_h, i_x in zip(mapper.i_h_excluded, mapper.i_x_excluded):
+    print("  %s - %s: %.3f A"%(atoms[i_h].id_str(), atoms[i_x].id_str(),
+      atoms[i_h].distance(atoms[i_x])), file=log)
+
 def create_restraints_manager(params, model, working_folder="ase", log=None,
                               keep_error_copy=True):
   """
@@ -466,11 +483,18 @@ def run(model, fmodel, map_data, params, log, working_folder,
   mapper = None
   if(fmodel is not None and map_data is None and
      params.refine.mode == "refine"):
-    mapper = xh_mapper.mapper(model)
+    mapper_exclude = None
+    if(params.refine.xh_mapper_exclude is not None):
+      mapper_exclude = model.selection(
+        string = params.refine.xh_mapper_exclude)
+    mapper = xh_mapper.mapper(model, exclude = mapper_exclude)
     if(calculator.mapper_is_active(mapper)):
       print("X-H mapper: active, %d H mapped (fmodel sees X-ray X-H lengths)"%
         mapper.i_h.size(), file=log)
       model.set_sites_cart(mapper.expand(model.get_sites_cart()))
+      if(mapper_exclude is not None):
+        show_mapper_excluded(model = model, mapper = mapper,
+          selection_string = params.refine.xh_mapper_exclude, log = log)
     else:
       print("X-H mapper: identity (%s scattering table)"%
         model.get_scattering_table(), file=log)

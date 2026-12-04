@@ -250,6 +250,17 @@ refine {
   exclude = None
     .type = str
     .help = Atom selection string to select atoms to be exluded from refinement
+  xh_mapper_exclude = None
+    .type = str
+    .help = Atom selection of H (or D) atoms that are exempt from the X-H \
+            mapping used with X-ray scattering tables (H kept at nuclear \
+            X-H lengths for the restraints and at X-ray X-H lengths for the \
+            data and in the output file). A selected H enters refinement at \
+            its input position, scatters from where it is, feels the full \
+            data gradient and is written as refined. Meant for H shared \
+            between two atoms, as in low-barrier hydrogen bonds. No effect \
+            with the neutron and electron tables, in real-space refinement \
+            and in mode=opt, where nothing is mapped.
   freeze {
     selection = None
       .type = str

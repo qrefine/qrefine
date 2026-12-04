@@ -80,6 +80,7 @@ tst_list = [
   "$D/tests/unit/tst_74.py",
   "$D/tests/unit/tst_75.py",
   "$D/tests/unit/tst_76.py",
+  "$D/tests/unit/tst_77.py",
   ]
 
 def run():
