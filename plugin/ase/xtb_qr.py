@@ -89,16 +89,16 @@ class GFNxTB(Calculator):
             finput.write('\n')
         finput.close()
 
-    def get_command(self):
+        def get_command(self):
         """Return command string if program installed, otherwise None.
-           XTBHOME would overwrite location in $PATH    """
+           XTBHOME overrides the location in $PATH    """
         import shutil
         if ('XTBHOME' in os.environ):
           command = os.environ['XTBHOME']+'/bin/xtb '
-
-        command = shutil.which('xtb')
+        else:
+          command = shutil.which('xtb')
         if command is None:
-            raise RuntimeError('$XTBHOME not set')
+            raise RuntimeError('xtb not found: set $XTBHOME or put xtb in $PATH')
         return command
 
     # def run_qr(self, atoms_new, **kwargs):
