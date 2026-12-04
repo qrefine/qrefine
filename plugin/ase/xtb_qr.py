@@ -89,7 +89,7 @@ class GFNxTB(Calculator):
             finput.write('\n')
         finput.close()
 
-        def get_command(self):
+    def get_command(self):
         """Return command string if program installed, otherwise None.
            XTBHOME overrides the location in $PATH    """
         import shutil
