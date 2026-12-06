@@ -560,7 +560,7 @@ TER
 
 def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   """
-  Exercise qr.finalise (runs mmtbx.reduce2 qmready=True): the Zn-bound CYS
+  Exercise qr.finalise (runs phenix.qmready): the Zn-bound CYS
   stay thiolates (no HG), ARG gets its HE, the output carries the charge.
   """
   os.makedirs(prefix, exist_ok=True)
@@ -574,7 +574,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   if 0: print(cmd)
   rc = easy_run.go(cmd)
   assert rc.return_code == 0, rc.stdout_lines + rc.stderr_lines
-  assert 'qr.finalise now runs mmtbx.reduce2 qmready=True' in \
+  assert 'qr.finalise now runs phenix.qmready' in \
     '\n'.join(rc.stdout_lines)
   outs = glob.glob('test_remove_hg_from_zn_cysH_charge*.pdb')
   assert len(outs) == 1, outs

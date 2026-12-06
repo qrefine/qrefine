@@ -94,16 +94,16 @@ def test_check_model_capped_ok():
 def test_check_model_uncapped():
   m = get_model(pdbtools("remove=capping_h", "uncapped.pdb"))
   assert_sorry(api.check_model, m, finalized(engine="mopac"),
-    has=["A ARG 3", "without caps", "reduce2 qmready=true"])
+    has=["A ARG 3", "without caps", "phenix.qmready"])
 
 def test_check_model_missing_h():
   m = get_model(pdbtools('remove="element H"', "no_h.pdb"))
   assert_sorry(api.check_model, m, finalized(engine="mopac"),
-    has="reduce2 qmready=true")
+    has="phenix.qmready")
   # H removed from SER 4 only: the cap of ARG 3 stays, missing H reported
   m = get_model(pdbtools('remove="element H and resseq 4"', "no_h_4.pdb"))
   e = assert_sorry(api.check_model, m, finalized(engine="mopac"),
-    has=["A SER 4", "missing hydrogen", "reduce2 qmready=true"])
+    has=["A SER 4", "missing hydrogen", "phenix.qmready"])
   assert e.find("without caps") < 0 and e.find("ARG") < 0, e
 
 def test_water_no_h():
@@ -111,7 +111,7 @@ def test_water_no_h():
     "HETATM   25  O   HOH S   1      35.000  35.000  35.000  1.00  8.00"
     "           O"], "water_no_h.pdb")
   assert_sorry(api.check_model, get_model(f), finalized(engine="mopac"),
-    has=["S HOH 1", "reduce2 qmready=true"])
+    has=["S HOH 1", "phenix.qmready"])
 
 def test_water_one_h():
   f = variant([
@@ -120,7 +120,7 @@ def test_water_one_h():
     "HETATM   26  H1  HOH S   1      35.957  35.000  35.000  1.00  8.00"
     "           H"], "water_one_h.pdb")
   assert_sorry(api.check_model, get_model(f), finalized(engine="mopac"),
-    has=["S HOH 1", "reduce2 qmready=true"])
+    has=["S HOH 1", "phenix.qmready"])
 
 def water_atom(serial, name, altloc, x, element):
   """HETATM line of water S 1 (occupancy 0.5 with an altloc, else 1)."""
@@ -249,7 +249,7 @@ END
 
 def test_check_model_dictionary_named_caps():
   """
-  reduce2 qmready=true caps THR 30 N with H2, a dictionary name (no
+  phenix.qmready caps THR 30 N with H2, a dictionary name (no
   capping_h in that residue), and HZP 28 misses the OXT and the H on N its
   dictionary has because it is peptide-linked on both sides: neither is a
   truncated residue without caps or a residue with missing H (both were
@@ -257,7 +257,7 @@ def test_check_model_dictionary_named_caps():
   """
   open("hzp_in.pdb", "w").write(pdb_str_hzp)
   assert easy_run.call(
-    "mmtbx.reduce2 qmready=true hzp_in.pdb > hzp_reduce2.log") == 0
+    "phenix.qmready hzp_in.pdb > hzp_qmready.log") == 0
   capped = glob.glob("hzp_inH_charge*.pdb")
   assert len(capped) == 1, capped
   m = get_model(capped[0])
@@ -278,8 +278,8 @@ def test_check_model_dictionary_named_caps():
 
 def test_check_model_cannot_be_capped():
   """
-  A sulfate without two of its O: reduce2 qmready=true does not cap the S
-  (listed as Not capped), so pointing to reduce2 would not help (1g6x).
+  A sulfate without two of its O: phenix.qmready does not cap the S
+  (listed as Not capped), so pointing to phenix.qmready would not help (1g6x).
   """
   f = variant([
     "HETATM   25  S   SO4 Z   1      10.000  10.000  10.000  1.00  8.00"
@@ -290,7 +290,7 @@ def test_check_model_cannot_be_capped():
     "           O"], "so4.pdb")
   e = assert_sorry(api.check_model, get_model(f), finalized(engine="mopac"),
     has=["cannot be capped", "SO4 Z 1 S", "Not capped"])
-  assert e.find("run mmtbx.reduce2") < 0, e
+  assert e.find("run phenix.qmready") < 0, e
 
 def test_engine_result_not_finite():
   """
@@ -322,14 +322,14 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   the preparation command; restraints._check_engine_result (NaN from the
   engine).
   Fixture: the tst_173 ARG/SER fragment (ARG 3 truncated at CB) through
-  mmtbx.reduce2 qmready=true capping=true (capped.pdb, one cap HCG).
+  phenix.qmready (capped.pdb, one cap HCG).
   """
   os.makedirs(prefix, exist_ok=True)
   os.chdir(prefix)
   from qrefine.tests.unit.tst_53 import pdb_str
   open("in.pdb", "w").write(pdb_str)
   assert easy_run.call(
-    "mmtbx.reduce2 qmready=true capping=true in.pdb > reduce2.log") == 0
+    "phenix.qmready in.pdb > qmready.log") == 0
   capped = glob.glob("inH_charge*.pdb")
   assert len(capped) == 1, capped
   shutil.copyfile(capped[0], "capped.pdb")

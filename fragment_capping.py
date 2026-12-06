@@ -1,6 +1,6 @@
 """
 Capping of QM fragments for qr.refine with mmtbx.hydrogens.capping, the
-machinery of mmtbx.reduce2 capping=True.
+machinery of phenix.qmready.
 
 A fragment is parent_hierarchy.select(selection): whole residues cut out of
 the super sphere (clusters and their buffers) or the super sphere cut out of
@@ -8,8 +8,8 @@ the super cell (expansion). Every bond the cut severed gets one H on the
 inside atom (capping.cut_bonds_by_distance, rule 9 of capping.py: NH2 on a
 backbone N, one H on a carbonyl C, HG on a cut SG, HO3' on a cut O3'), and
 every atom with an unsatisfied valence by the dictionary (a truncated side
-chain) gets its H as reduce2 would. Nothing else is protonated: the master
-model is expected to come from reduce2 qmready=True.
+chain) gets its H as phenix.qmready would. Nothing else is protonated: the
+master model is expected to come from phenix.qmready.
 
 The fragment is interpreted once (pdb_interpretation, for the bond table,
 the dangling-atom records and the total charge of the capped fragment,
@@ -127,8 +127,8 @@ class capper(object):
         n_bonds = len(table.get(atom.i_seq, ())) + cut.get(atom.i_seq, 0)
         if n_bonds < 3:
           raise Sorry('Capping: %s has an unsatisfied valence that is not a '
-            'fragment cut; the model is not QM-ready, run mmtbx.reduce2 '
-            'qmready=True first' % atom.id_str())
+            'fragment cut; the model is not QM-ready, run phenix.qmready '
+            'first' % atom.id_str())
 
   def cap(self, sites_cart=None):
     """

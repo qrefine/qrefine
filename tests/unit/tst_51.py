@@ -16,7 +16,7 @@ from qrefine.tests.unit.altloc_scenarios import base_model, residue, \
   side_chain_conformers, backbone_conformers, write, shaken, r_work, \
   labels_and_occ, assert_scattering_neutral, _rotated
 
-REDUCE2 = os.path.join(os.environ["LIBTBX_BUILD"], "bin", "mmtbx.reduce2")
+QMREADY = os.path.join(os.environ["LIBTBX_BUILD"], "bin", "phenix.qmready")
 
 BACKBONE_CB = ["N","CA","C","O","H","HA","CB","HB2","HB3"]
 SIDE_CHAIN  = ["CG","OD1","ND2","HD21","HD22"]
@@ -42,7 +42,7 @@ def build(occ_d=0.20):
   be bonded to both CB-A and CB-B, farthest from CG-A, CG-B and CG-C.
   """
   m = base_model()
-  # D side chain is a symmetry-mate clash with water 8 (reduce2 qmready=true
+  # D side chain is a symmetry-mate clash with water 8 (phenix.qmready
   # refuses bad clashes), so the waters are left out.
   for chain in m.get_hierarchy().only_model().chains():
     for rg in list(chain.residue_groups()):
@@ -132,7 +132,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   backbone atom become A 0.43, B 0.19, C 0.18, D 0.20 and the sums are
   unchanged; 18 atoms are added and the structure factors are unchanged
   (assert_scattering_neutral); conformers.split gives four parts of equal
-  atom count and no conformer needs the fallback; mmtbx.reduce2 qmready=true
+  atom count and no conformer needs the fallback; phenix.qmready
   on the input writes the same heavy atoms and occupancies and logs "copied
   A -> C" and "copied A -> D" lines naming the nine names of residue 3;
   qr.refine on the shaken completed model keeps labels and occupancies and
@@ -176,11 +176,11 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   fb = [s.n_fallback for s in
     conformers.conformer_selections(m_done.get_hierarchy())]
   assert fb == [0, 0, 0, 0], fb
-  # reduce2
-  out_pdb = "%s_reduce2.pdb"%prefix
-  log_file = "%s_reduce2.log"%prefix
-  easy_run.fully_buffered("%s %s qmready=True output.filename=%s > %s 2>&1"%(
-    REDUCE2, in_pdb, out_pdb, log_file)).raise_if_errors()
+  # phenix.qmready
+  out_pdb = "%s_qmready.pdb"%prefix
+  log_file = "%s_qmready.log"%prefix
+  easy_run.fully_buffered("%s %s output.filename=%s > %s 2>&1"%(
+    QMREADY, in_pdb, out_pdb, log_file)).raise_if_errors()
   log = open(log_file).read()
   heading = \
     "Altloc completion (atoms borrowed between conformers of a residue):"

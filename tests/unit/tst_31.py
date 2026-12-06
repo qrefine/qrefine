@@ -193,7 +193,7 @@ def exercise_fallback():
   _own_labels since the 1pq7 CYS 57 case): TYR 94 has A/B/C, GLY 95 has its
   amide H under A and B on blank heavy atoms, so GLY 95 has no own labels,
   nothing falls back, conformer C takes GLY 95's blank atoms without an
-  amide H (a model completed by reduce2 qmready=true with a C conformer
+  amide H (a model completed by phenix.qmready with a C conformer
   would carry one), and H A / H B stay with their conformers. Multiplicity
   is membership.
   """
@@ -569,7 +569,7 @@ def exercise_link_guard():
 
 def exercise_check_completed():
   """
-  check_completed: Sorry naming the atoms reduce2 qmready would complete.
+  check_completed: Sorry naming the atoms phenix.qmready would complete.
   TYR 94 B made identical to A, then its OH removed: OH of A is bonded to
   CZ of B, so it would be shared.
   """
@@ -587,7 +587,7 @@ def exercise_check_completed():
     conformers.check_completed(ph)
   except Sorry as e:
     e = str(e)
-    assert e.find("mmtbx.reduce2 qmready=true") > -1, e
+    assert e.find("phenix.qmready") > -1, e
     assert e.find("OH") > -1, e
     assert e.find("Altloc completion needed: 1 atoms to share and 0 to "
       "copy ( TYR A  94  OH)") > -1, e

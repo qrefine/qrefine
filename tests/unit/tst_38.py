@@ -225,7 +225,7 @@ def test_write_fragment_pdbs_without_cappers():
 def test_not_qmready_sorry():
   """
   A backbone N short of bonds that is not a cut: the model was not prepared
-  with reduce2 qmready=True.
+  with phenix.qmready.
   """
   ph, sel, cs = fragment_of("m2_complete_box_large.pdb",
     "not (resseq 1 and (name H1 or name H2 or name H3))")

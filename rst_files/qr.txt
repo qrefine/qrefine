@@ -62,7 +62,7 @@ Step 1. Fetch the pdb of interest  and structure factors from the https://www.rc
 
 Step 2. Prepare your pdb for QM: hydrogens, terminal OXT and NH3+, charge
 
-         ``qr.finalise 1yjp.pdb``   (runs ``mmtbx.reduce2 1yjp.pdb qmready=True``)
+         ``qr.finalise 1yjp.pdb``   (runs ``phenix.qmready 1yjp.pdb``)
 
         output from running this script is
 

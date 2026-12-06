@@ -70,7 +70,7 @@ List of all currently implemented tests
 +------------+----------------------------------------------------------------------------+---------+
 | tst_19     | Exercise altlocs using subtract vs using average                           |   273   |
 +------------+----------------------------------------------------------------------------+---------+
-| tst_20     | Exercise qr.finalise (runs mmtbx.reduce2 qmready=True)                     |    18   |
+| tst_20     | Exercise qr.finalise (runs phenix.qmready)                                 |    18   |
 +------------+----------------------------------------------------------------------------+---------+
 | tst_21     | Exercise charges are calculated correctly                                  |     ?   |
 +------------+----------------------------------------------------------------------------+---------+

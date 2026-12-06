@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+   - qr.finalise runs phenix.qmready (the preparation of a model for QM
+     refinement, formerly mmtbx.reduce2 qmready=True, which no longer exists).
+     Sorry messages, comments, docs and tests name phenix.qmready instead of
+     mmtbx.reduce2 qmready=True.
    - Alternative conformations (altlocs) are supported by every route
      (plain, expansion, clustering) and every restraints source (cctbx and all
      QM engines). New scope altlocs { handling = *conformers native ;

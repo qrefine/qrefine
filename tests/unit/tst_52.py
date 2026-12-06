@@ -93,7 +93,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   exactly 8 atoms fewer than A and C (which are equal); qr.refine with cctbx
   restraints on the shaken completed model succeeds with the truncated
   conformer, keeps labels and occupancies and lowers R-work to below 0.6 of
-  the start value. A QM run would need reduce2 capping=True for the
+  the start value. A QM run would need phenix.qmready (capping) for the
   truncated B conformer.
   """
   os.makedirs(prefix, exist_ok=True)

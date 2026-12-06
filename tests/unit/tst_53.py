@@ -40,23 +40,23 @@ def capping_atoms(file_name):
 
 def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   """
-  qr.refine on a model capped by mmtbx.reduce2 qmready=true capping=true
+  qr.refine on a model capped by phenix.qmready
   (ARG 3 truncated at CB: one cap, HCG; HB2 and HB3 are dictionary H).
   Asserted: the capped model has exactly the cap HCG on ARG 3; qr.refine
   loads and refines it with cctbx restraints and with MOPAC
   (clustering=False, so the total charge is computed on the whole capped
   model), without a Sorry; the refined models keep exactly the same caps,
   HCG at occupancy 0; the MOPAC input carries the total charge from the
-  reduce2 file name; phenix.pdbtools remove=capping_h strips HCG and keeps
-  HB2 and HB3.
+  phenix.qmready file name; phenix.pdbtools remove=capping_h strips HCG and
+  keeps HB2 and HB3.
   """
   os.makedirs(prefix, exist_ok=True)
   os.chdir(prefix)
   #
   open("in.pdb", "w").write(pdb_str)
   assert easy_run.call(
-    "mmtbx.reduce2 qmready=true capping=true in.pdb > reduce2.log") == 0
-  # qmready=true adds the total charge to the default output file name
+    "phenix.qmready in.pdb > qmready.log") == 0
+  # phenix.qmready adds the total charge to the default output file name
   capped = glob.glob("inH_charge*.pdb")
   assert len(capped) == 1, capped
   capped = capped[0]

@@ -34,7 +34,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   Make sure charges works in this special case: a Cu-bound CYS (the Cu at
   full occupancy: with a partially occupied metal reduce2 keeps HG and
   flags the site). qr.finalise
-  (mmtbx.reduce2 qmready=True) leaves SG a thiolate (no HG) and puts the
+  (phenix.qmready) leaves SG a thiolate (no HG) and puts the
   total charge into the output name; qr.charges on that output agrees.
   """
   os.makedirs(prefix, exist_ok=True)

@@ -464,11 +464,11 @@ def check_model(model, params, has_map=False):
       must be completed (conformers.check_completed);
     - with restraints=qm:
       a. no atom with a dangling bond (a missing non-H partner whose
-         valence neither a link nor an H fills; mmtbx.reduce2 qmready=true
-         caps them with its default capping=Auto), found as reduce2 finds
+         valence neither a link nor an H fills; phenix.qmready
+         caps them by default, capping=Auto), found the way it finds
          them (mmtbx.hydrogens.capping.find_dangling_atoms); the ones it
          cannot cap (a sulfate without two O) are refused separately;
-      b. no missing H, every water with two H (mmtbx.reduce2 qmready=true);
+      b. no missing H, every water with two H (phenix.qmready);
          an H whose parent atom is absent, or bonded to another residue (a
          link took its place), is not missing (_h_is_missing);
       c. only elements the engine supports (aimnet2, torchani);
@@ -497,7 +497,7 @@ def check_model(model, params, has_map=False):
       else:              label = _residue_label(*rg_rn)
       if(label not in result): result.append(label)
     return result
-  # a. truncated residues without caps: atoms that mmtbx.reduce2 capping
+  # a. truncated residues without caps: atoms that phenix.qmready capping
   # finds dangling (a bonded non-H atom is missing and the valence is not
   # filled by a link or by H, caps included). Not by residue: a cap can
   # carry a dictionary name (H2 on the N of a residue reduced to its N),
@@ -514,12 +514,12 @@ def check_model(model, params, has_map=False):
   cannot = ["%s (%s)" % (label, reason) for label, reason in dangling.skipped]
   if(len(uncapped) > 0):
     raise Sorry("Truncated residues without caps (%d): %s. With "
-      "restraints=qm run mmtbx.reduce2 qmready=true on the model first "
+      "restraints=qm run phenix.qmready on the model first "
       "(its default capping=Auto caps them)." % (len(uncapped),
       _listing(uncapped)))
   if(len(cannot) > 0):
     raise Sorry("Truncated residues that cannot be capped (%d): %s. "
-      "mmtbx.reduce2 qmready=true lists them as 'Not capped': a QM "
+      "phenix.qmready lists them as 'Not capped': a QM "
       "calculation needs the missing atoms added or the residue removed." % (
       len(cannot), _listing(cannot)))
   missing_heavy = model.missing_atoms_by_residue(include_hydrogens=False)
@@ -554,7 +554,7 @@ def check_model(model, params, has_map=False):
   if(len(missing_h) > 0):
     l = labels(missing_h)
     raise Sorry("Residues or waters with missing hydrogen atoms (%d): %s. "
-      "With restraints=qm run mmtbx.reduce2 qmready=true on the model "
+      "With restraints=qm run phenix.qmready on the model "
       "first." % (len(l), _listing(l)))
   # c. elements
   supported = _engine_elements(params)

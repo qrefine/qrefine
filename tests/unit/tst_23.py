@@ -52,11 +52,11 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   #
   pdb_in = "%s.pdb"%prefix
   open(pdb_in, "w").write(pdb_str_in)
-  cmd = "mmtbx.reduce2 qmready=true %s > %s.log"%(pdb_in, prefix)
+  cmd = "phenix.qmready %s > %s.log"%(pdb_in, prefix)
   assert easy_run.call(cmd)==0
   h_answer = iotbx.pdb.input(
     source_info=None, lines = pdb_str_out).construct_hierarchy()
-  # qmready=true adds the total charge to the default output file name
+  # phenix.qmready adds the total charge to the default output file name
   h_result = iotbx.pdb.input(
     file_name = "%sH_charge0.pdb"%prefix).construct_hierarchy()
   open("%s_answer.pdb"%prefix, "w").write(pdb_str_out)

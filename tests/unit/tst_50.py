@@ -14,7 +14,7 @@ from qrefine.tests.unit.altloc_scenarios import base_model, residue, \
   side_chain_conformers, label_atoms, write, shaken, r_work, labels_and_occ, \
   assert_scattering_neutral, _rotated
 
-REDUCE2 = os.path.join(os.environ["LIBTBX_BUILD"], "bin", "mmtbx.reduce2")
+QMREADY = os.path.join(os.environ["LIBTBX_BUILD"], "bin", "phenix.qmready")
 
 def build(single_source=True):
   """
@@ -79,10 +79,10 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   CA, C, O, H, HA of residue 4, all from A, and copies nothing; the number of
   atoms and the structure factors are unchanged; the result equals the model
   made by hand (same atoms, labels, occupancies, coordinates);
-  mmtbx.reduce2 qmready=true writes the same heavy atoms, reports the shared
+  phenix.qmready writes the same heavy atoms, reports the shared
   atoms in its log and keeps HB2, HB3 of residue 3 and H, HA of residue 4;
   qr.refine on the uncompleted model stops with a message pointing to
-  reduce2; on the completed shaken model qr.refine keeps labels and
+  phenix.qmready; on the completed shaken model qr.refine keeps labels and
   occupancies and lowers R-work to below 0.6 of the start value.
   """
   os.makedirs(prefix, exist_ok=True)
@@ -110,13 +110,13 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   d = max([max([abs(x-y) for x, y in zip(c_done[k], c_hand[k])])
     for k in c_hand.keys()])
   assert d < 1.e-6, d
-  # reduce2
+  # phenix.qmready
   in_pdb = "%s_in.pdb"%prefix
-  out_pdb = "%s_reduce2.pdb"%prefix
-  log_file = "%s_reduce2.log"%prefix
+  out_pdb = "%s_qmready.pdb"%prefix
+  log_file = "%s_qmready.log"%prefix
   write(m_in, in_pdb)
-  easy_run.fully_buffered("%s %s qmready=True output.filename=%s > %s 2>&1"%(
-    REDUCE2, in_pdb, out_pdb, log_file)).raise_if_errors()
+  easy_run.fully_buffered("%s %s output.filename=%s > %s 2>&1"%(
+    QMREADY, in_pdb, out_pdb, log_file)).raise_if_errors()
   log = open(log_file).read()
   heading = ("Altloc completion (atoms borrowed between conformers of a "
     "residue):")
@@ -139,7 +139,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   r_sorry = run_qrefine_in(prefix = prefix+"_sorry", folder="sorry",
     args=[in_pdb, r_fm.mtz, "restraints=cctbx", "clustering=False"],
     sorry_expected=True)
-  assert "mmtbx.reduce2 qmready=true" in r_sorry.std_out_text
+  assert "phenix.qmready" in r_sorry.std_out_text
   # refinement of the completed shaken model
   m_poor = shaken(m_done)
   poor = "%s_poor.pdb"%prefix

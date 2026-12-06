@@ -512,7 +512,7 @@ qr.refine model.pdb model.mtz [<param_name>=<param_value>] ...
       log              = self.logger,
       n_conformers     = conformers.n_conformers(inputs.model.get_hierarchy()))
     # Fail fast: engine availability; model readiness (altloc completion,
-    # which is the job of mmtbx.reduce2 qmready=true; caps, H, elements,
+    # which is the job of phenix.qmready; caps, H, elements,
     # crystal neighbours with restraints=qm).
     api.check_engine(self.params)
     api.check_model(inputs.model, self.params, has_map = has_map)

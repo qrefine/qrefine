@@ -113,9 +113,9 @@ class from_expansion(object):
       crystal_symmetry     = self.model.crystal_symmetry(),
       select_within_radius = self.params.cluster.select_within_radius)
     if restraints_source.source_of_restraints_qm():
-      # Cap the super sphere (cut out of the super cell) as reduce2
-      # capping=True would, one H per cut bond; the master is complete
-      # (reduce2 qmready=True) and gets no caps. The capper re-places the
+      # Cap the super sphere (cut out of the super cell) as phenix.qmready
+      # would, one H per cut bond; the master is complete
+      # (phenix.qmready) and gets no caps. The capper re-places the
       # caps on every geometry update (_update).
       self.capper = fragment_capping.capper(
         parent_hierarchy = self.expansion.SCM.super_cell_hierarchy,

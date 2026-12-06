@@ -8,20 +8,26 @@ Overview
 --------
 
 ``qr.finalise`` prepares a model for Q|R refinement by running
-``mmtbx.reduce2`` with ``qmready=True``: it adds hydrogens (water included),
+``phenix.qmready``: it adds hydrogens (water included),
 uses neutron X-H distances, adds OXT and NH3+ at chain ends and breaks, checks
-for clashes, calculates the total charge and writes ``modelH_charge<q>.pdb``
-(the charge in the name). Truncated side chains must be rebuilt first; a
-model capped with ``capping=True`` is for QM calculations only and cannot be
-refined.
+for clashes and, by default (``approach=add``), calculates the total charge
+and writes ``modelH_charge<q>.pdb`` (the charge in the name; not with
+``approach=optimize`` or ``approach=remove``). By default (``capping=Auto``) it caps every dangling
+bond, for example of a truncated side chain or an incomplete ligand, with H:
+the caps have occupancy 0 or take the occupancy of their parent atom, and
+pdb_interpretation recognizes and restrains them, so the capped model is the
+input of qr.refine. A missing atom between two present atoms of a
+residue, and a missing atom at a P or an S with three or more substituents,
+stop the run: rebuild them first. With ``capping=False`` the program stops
+instead on a model that misses non-H atoms.
 
 Running the program
 -------------------
 
-``qr.finalise model.pdb`` is ``mmtbx.reduce2 model.pdb qmready=True``. Any
-other argument is passed to ``mmtbx.reduce2``.
+``qr.finalise model.pdb`` is ``phenix.qmready model.pdb``. Any
+other argument is passed to ``phenix.qmready``.
 
 List of all available keywords
 ------------------------------
 
-{{phil:mmtbx.programs.reduce2}}
+{{phil:mmtbx.programs.qmready}}

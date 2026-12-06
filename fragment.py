@@ -589,9 +589,9 @@ class fragments(object):
         self.fragment_full_super_selections.append(fragment_super_selection)
         for v in self._variants(fragment_super_selection, cluster_selection):
           variant_hierarchy = self._variant_hierarchy(v.selection, v.parent)
-          # caps (and the charge of the capped variant) as reduce2
-          # capping=True places them; the capper re-places them at every
-          # gradient evaluation
+          # caps (and the charge of the capped variant) as phenix.qmready
+          # places them; the capper re-places them at every gradient
+          # evaluation
           if self.cap_fragments:
             try:
               c = self.make_capper(v.selection, parent=v.parent,

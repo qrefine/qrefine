@@ -13,7 +13,7 @@ hydrogen-only-label atoms if X is one of its own labels; otherwise
 (fallback) its blank atoms, hydrogen-only-label atoms and the atoms of its
 parent label, the first of its sorted own labels. A residue group without
 own labels but with hydrogen-only-label atoms holds the copies of an H
-split by the labels of a bonded partner (mmtbx.reduce2: the amide H of a
+split by the labels of a bonded partner (phenix.qmready: the amide H of a
 blank residue after a residue in A and B; HG of 1pq7 CYS A 57, whose SG
 bonds SG A 41): conformer X takes its blank atoms and its X copies; lacking
 X copies, the copies of the first label if the partner (the atoms bonded by
@@ -70,7 +70,7 @@ per-fragment conformer variants (fragment.fragments conformer_selections,
 cluster_restraints.from_cluster).
 
 check_completed() requires the model to be completed already
-(iotbx.pdb.altloc_completion, done by mmtbx.reduce2 qmready=true).
+(iotbx.pdb.altloc_completion, done by phenix.qmready).
 """
 from __future__ import absolute_import, division, print_function
 import os
@@ -440,7 +440,7 @@ def check_all_links(pdb_hierarchy):
 def check_completed(pdb_hierarchy):
   """
   Sorry if iotbx.pdb.altloc_completion would share or copy atoms, i.e. the
-  model was not completed by mmtbx.reduce2 qmready=true.
+  model was not completed by phenix.qmready.
   """
   r = altloc_completion.run(pdb_hierarchy, check_only=True)
   if(len(r.shared) + len(r.copied) == 0): return
@@ -448,7 +448,7 @@ def check_completed(pdb_hierarchy):
   listing = ", ".join(atoms[:5])
   if(len(atoms) > 5): listing += ", ..."
   raise Sorry("Altloc completion needed: %d atoms to share and %d to copy "
-    "(%s): run mmtbx.reduce2 qmready=true on the model first" % (
+    "(%s): run phenix.qmready on the model first" % (
     len(r.shared), len(r.copied), listing))
 
 def single_conformer_hierarchy(pdb_hierarchy, iselection, label, labels):
