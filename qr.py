@@ -128,9 +128,6 @@ refine {
   dry_run=False
     .type = bool
     .help = do not perform calculations, only setup steps
-  sf_algorithm = *direct fft
-    .type = choice(multi=False)
-    .help = algorithm used to compute structure factors, either the direct method or fast fourier transform.
   refinement_target_name = *Auto ml mlhl ls_wunit_k1
     .type = choice
     .help = Data target type: least-squares or maximum-likelihood. Auto: ml, \
@@ -138,9 +135,6 @@ refine {
   mode = opt *refine gtest
     .type = choice(multi=False)
     .help = choose between refinement, geometry optimization or gradient test
-  number_of_macro_cycles=1
-    .type = int
-    .help = number of macro cycles used in the refinement procedure
   number_of_weight_search_cycles=12
     .type = int
     .help = Maximum number of weight search trials. In reciprocal space the \
@@ -174,9 +168,6 @@ refine {
   max_iterations_refine = 50
     .type = int
     .help = Max number of actual refinement iterations
-  use_ase_lbfgs = False
-    .type = bool
-    .help = used for debugging the lbfgs minimizer from cctbx.
   line_search = True
     .type = bool
     .help = flag to use a line search in minimizer.
@@ -191,19 +182,10 @@ refine {
   refine_sites = True
     .type = bool
     .help = only refine the cartesian coordinates of the molecular system.
-  refine_adp = False
-    .type = bool
-    .help = adp refinement are not currently supported.
   restraints_weight_scale = 1.0
     .type = float
     .help = Scale factor for restraints term: the start value of the weight \
             search, the value used without it.
-  shake_sites = False
-    .type = bool
-    .help = Randomize coordinates prior weight calculation
-  use_convergence_test = True
-    .type = bool
-    .help = Check if refinement converged (for earlier termination)
   max_bond_rmsd = 0.03
     .type = float
     .help = Max bond RMSD to accept optimized weight. A refinement cycle \
@@ -212,34 +194,23 @@ refine {
   max_angle_rmsd = 1.7
     .type = float
     .help = Max angle RMSD to accept optimized weight
-  max_r_work_r_free_gap = 5.0
-    .type = float
-    .help = Max difference between Rfree and Rwork to accept optimized weight
   r_tolerance = 0.001
     .type = float
     .help = R-free changes within this value count as a plateau in the \
-            weight search (see weights.controller).
+            weight search (see weights.controller) and in the refinement \
+            cycles (stop_on_r_free).
+  stop_on_r_free = True
+    .type = bool
+    .help = Stop the refinement cycles after a cycle that does not lower \
+            R-free by more than r_tolerance, and keep the model with the \
+            lowest R-free (the weight search result or the end of a \
+            cycle). A cycle that ends above max_bond_rmsd neither stops \
+            the cycles nor is kept. Reciprocal-space refinement only. \
+            False: run number_of_refine_cycles cycles and keep the last \
+            model.
   rmsd_tolerance = 0.01
     .type = float
     .help = maximum acceptable tolerance for the rmsd.
-  opt_log = False
-    .type = bool
-    .help = additional output of the L-BFGS optimizer
-  pre_opt = False
-    .type = bool
-    .help = pre-optimization using steepest decent (SD) and conjugate gradient (CG) techniques w/o line search
-  pre_opt_stpmax = 0.1
-    .type = float
-    .help = step size
-  pre_opt_iter= 10
-    .type = int
-    .help = max. iterations for pre-optimizer
-  pre_opt_switch = 2
-    .type = int
-    .help = max. iterations before switching from SD to CG
-  pre_opt_gconv = 3000
-    .type = float
-    .help = gradient norm convergence threshold for pre-optimizer
   minimizer = lbfgs *lbfgsb
     .type = choice(multi=False)
     .help = Choice of minimizer to use. LBFGS-B requires target and gradients.\

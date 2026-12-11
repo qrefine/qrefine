@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+   - refine.stop_on_r_free (default True): the refinement cycles stop after
+     a cycle that does not lower R-free by more than r_tolerance, and the
+     result is the model with the lowest R-free among the weight search
+     result and the ends of the cycles run (weights.cycle_stop). Cycles
+     above max_bond_rmsd neither stop the cycles nor are kept. On 80 logged
+     runs (cctbx restraints) all five cycles gave mean R-free 0.2760 at
+     3-4 A where this rule gives 0.2666, with about a quarter of the
+     gradient evaluations of the cycles; no change in R at high resolution.
+     Not yet checked with QM restraints. False restores the old behaviour.
    - qr.finalise runs phenix.qmready (the preparation of a model for QM
      refinement, formerly mmtbx.reduce2 qmready=True, which no longer exists).
      Sorry messages, comments, docs and tests name phenix.qmready instead of
@@ -62,6 +71,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      folder, so a read-only or missing home directory still finds the
      installed copy (tst_75).
 ### Fixed
+   - api.refine: qrefine's working copy of the model takes the caller's
+     structure as it is (sites, ADP, occupancies, f' and f"). Model
+     processing of the copy renames symmetric side-chain atoms (Asp, Glu,
+     Phe, Tyr, Arg) by exchanging all parameters of the two atoms, and only
+     the sites were restored: in phenix.refine (main.use_qrefine=True) the
+     B factors of such pairs were swapped during the qr.refine step.
+   - The result of api.refine carries the final fmodel (result.fmodel), so
+     that a caller can take its scales instead of scaling again.
    - Fragments were keyed by atom serial numbers converted with int():
      serial numbers above 99999 are hybrid-36 strings, so a super sphere of
      more than 99999 atoms stopped qr.refine. Clusters and fragments are now
@@ -101,6 +118,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      acid as an amino acid (waters numbered consecutively were "bonded"); the
      list is gone, bonded residues are found by the interaction analysis.
 ### Changed
+   - Weight search: when the start scale and the looser trial after it are
+     both within max_bond_rmsd and their R-free agree within r_tolerance,
+     the search ends after these two trials with the start scale
+     (weights.controller, flat response). On 11 models at 0.75-2 A this
+     keeps the chosen scale in every run and saves a trial in 8; at 3-4 A
+     (23 models) it never applies, the first trial being above the limit.
    - Clustering with altlocs (handling=conformers): the interaction search
      of a cluster runs its single-conformer views on one grid (the box of
      the union of their searched atoms) and searches the second and later
@@ -278,6 +301,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
      standalone qr.refine); tst_174, 177 and 178 were split into tests of
      1-2 minutes (tst_180-188).
 ### Removed
+   - Parameters of the refine scope that no code read: sf_algorithm,
+     number_of_macro_cycles, use_ase_lbfgs, refine_adp, shake_sites,
+     use_convergence_test, max_r_work_r_free_gap, opt_log, pre_opt,
+     pre_opt_stpmax, pre_opt_iter, pre_opt_switch, pre_opt_gconv.
    - finalise.py, completion.py and the use_reduce parameter.
    - debug_rss, cluster.clustering_method=gnc, utils/electrons.py.
    - cluster.altloc_method, cluster.bond_with_altloc,

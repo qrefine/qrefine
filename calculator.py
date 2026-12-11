@@ -401,9 +401,6 @@ class sites(object):
     self.target_and_gradients(x=x)
     self.sites_cart_start = self.sites_plus_x.deep_copy()
 
-  def converged(self):
-    return False
-
   def target(self): return self.f
 
   def gradients(self): return self.g

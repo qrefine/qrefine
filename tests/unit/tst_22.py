@@ -14,7 +14,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   os.makedirs(prefix, exist_ok=True)
   os.chdir(prefix)
   #
-  args = ["restraints=cctbx mode=opt use_convergence_test=False",
+  args = ["restraints=cctbx mode=opt",
           "number_of_micro_cycles=3",
           "max_iterations_refine=100"]
   xrs_good,xrs_poor,f_obs,r_free_flags = run_tests.setup_helix_example()

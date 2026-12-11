@@ -619,9 +619,9 @@ def _model_copy(model, fmodel, map_data):
   """
   qrefine's own model: built from a deep copy of the hierarchy of model
   with its crystal symmetry, restraint objects and secondary structure
-  annotation, processed as qr.refine processes models, scattering
-  dictionaries of model's table at dictionaries_d_min, the sites of model's
-  structure.
+  annotation, processed as qr.refine processes models, with a copy of
+  model's structure (sites, ADP, occupancies, f' and f") and scattering
+  dictionaries of model's table at dictionaries_d_min.
   """
   import mmtbx.model
   result = mmtbx.model.manager(
@@ -635,16 +635,16 @@ def _model_copy(model, fmodel, map_data):
     result.set_ss_annotation(ann = ss_annotation.deep_copy())
   result.process(make_restraints=True, grm_normalization=False,
     pdb_interpretation_params = pdb_interpretation_params())
+  # The caller's structure is taken as it is: sites, ADP, occupancies, f'
+  # and f". Processing changes the copy: it renames symmetric side-chain
+  # atoms to the IUPAC convention (the two atoms exchange all of these) and
+  # leaves sites that differ in the last bits.
+  result.set_xray_structure(model.get_xray_structure().deep_copy_scatterers())
+  # After it: the structure comes with the caller's dictionaries.
   result.setup_scattering_dictionaries(
     scattering_table = model.get_scattering_table(),
     d_min            = dictionaries_d_min(model=model, fmodel=fmodel,
                                           map_data=map_data))
-  # Processing leaves sites that differ from model's in the last bits
-  # (Cartesian-fractional round trips); take model's sites as they are, in
-  # the hierarchy and in the structure.
-  result.set_sites_cart(model.get_sites_cart().deep_copy())
-  result.get_xray_structure().set_sites_frac(
-    model.get_xray_structure().sites_frac().deep_copy())
   return result
 
 def _needs_scratch_folder(params):
@@ -682,10 +682,12 @@ def refine(model, params, fmodel=None, map_data=None, working_folder="ase",
 
   Returns group_args(sites_cart, sites_cart_nuclear, r_work, r_free,
   data_weight, restraints_weight_scale, b_rmsd, a_rmsd, n_fev, n_cycles,
-  cc_mask, mode, model), see refine.run; None with refine.dry_run.
+  cc_mask, fmodel, mode, model), see refine.run; None with refine.dry_run.
   sites_cart are in the convention of the scattering table (X-ray X-H
   lengths with an X-ray table), sites_cart_nuclear the nuclear ones; model
-  is qrefine's model (nuclear sites, atom order of the input).
+  is qrefine's model (nuclear sites, atom order of the input); fmodel is
+  qrefine's final fmodel (None without data): a caller that gives its own
+  fmodel of sites_cart the scales of this one has the reported R factors.
   """
   from qrefine import refine as refine_module
   if(log is None): log = null_out()

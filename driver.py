@@ -95,7 +95,9 @@ def refine(fmodel,
            bulk_solvent_params=None):
   """
   Weight search (unless refine.skip_weight_search or refine.data_weight) and
-  refinement cycles. Every print goes to log; the model of
+  refinement cycles; with refine.stop_on_r_free the cycles stop when R-free
+  no longer improves and the model with the lowest R-free is the result
+  (qrefine.weights.cycle_stop). Every print goes to log; the model of
   each refinement cycle is written into intermediate_folder unless it is
   None; bulk_solvent_params goes to every update_all_scales call. Returns
   group_args(n_cycles, n_fev): refinement cycles run and the target and
@@ -219,8 +221,26 @@ def refine(fmodel,
   #
   print("Refinement:", file=log)
   calculator.reset_fmodel(fmodel = fmodel)
-  assert not calculator.converged()
   n_cycles, n_fev_total = 0, 0
+  #
+  # States for refine.stop_on_r_free (qrefine.weights.cycle_stop): the
+  # minimized models. The choice of the weight search is the first one; the
+  # start model of a run without the search is not minimized, so it is not
+  # a state.
+  #
+  max_bond_rmsd = params.refine.max_bond_rmsd
+  def is_good():
+    return max_bond_rmsd is None or monitor.b_rmsd <= max_bond_rmsd
+  cs = None
+  if(params.refine.stop_on_r_free):
+    cs = weights.cycle_stop(r_tolerance = params.refine.r_tolerance)
+    if(not skip_weight_search and ch.reason != "fallback"):
+      cs.record(
+        label      = "refinement start",
+        r_free     = monitor.r_free,
+        good       = is_good(),
+        sites_cart = calculator.sites_cart_nuclear.deep_copy(),
+        scale      = calculator.restraints_weight_scale)
   #
   # Refinement cycles. The weight is the one of the search, found with
   # shorter minimizations: a cycle that ends with the bond rmsd above
@@ -228,7 +248,6 @@ def refine(fmodel,
   # (bond_rmsd_weight_factor), and up to MAX_EXTRA_CYCLES cycles are added
   # while the last cycle is above the limit.
   #
-  max_bond_rmsd = params.refine.max_bond_rmsd
   n_extra = 0
   refine_cycle = 0
   while(refine_cycle < params.refine.number_of_refine_cycles + n_extra):
@@ -260,9 +279,17 @@ def refine(fmodel,
       monitor.write_pdb_file(
         output_folder_name = intermediate_folder,
         output_file_name   = str(refine_cycle)+"_refine_cycle")
-    if(calculator.converged()):
-      print("Refinement converged. Stopping now.", file=log)
-      break
+    if(cs is not None):
+      cs.record(
+        label      = "cycle %d"%refine_cycle,
+        r_free     = monitor.r_free,
+        good       = is_good(),
+        sites_cart = calculator.sites_cart_nuclear.deep_copy(),
+        scale      = calculator.restraints_weight_scale)
+      if(cs.stop()):
+        print("  R-free did not improve by more than r_tolerance=%g: "
+          "stopping."%params.refine.r_tolerance, file=log)
+        break
     refine_cycle += 1
     if(max_bond_rmsd is not None and monitor.b_rmsd > max_bond_rmsd):
       rws = calculator.restraints_weight_scale
@@ -278,6 +305,21 @@ def refine(fmodel,
         "%.3g -> %.3g%s"%(monitor.b_rmsd, max_bond_rmsd, rws, rws_new,
         " (extra cycle)" if is_last else ""), file=log)
       if(is_last): n_extra += 1
+  if(cs is not None and cs.best() is not None and not cs.best_is_last()):
+    # The state with the lowest R-free is the result.
+    best = cs.best()
+    print("Model of %s kept (lowest R-free: %6.4f)"%(
+      best.label, best.r_free), file=log)
+    calculator.setw(restraints_weight_scale = best.scale)
+    calculator.set_sites(best.sites_cart)
+    fmodel.update_xray_structure(
+      update_f_calc       = True,
+      update_f_mask       = True,
+      force_update_f_mask = True)
+    fmodel.update_all_scales(remove_outliers=False, refine_hd_scattering=False,
+      params=bulk_solvent_params)
+    calculator.reset_fmodel(fmodel = fmodel)
+    monitor.update(fmodel = fmodel, sites_cart = calculator.sites_cart_nuclear)
   print("At refinement end:", file = log)
   monitor.show(full=True)
   assert approx_equal(fmodel.r_work(), calculator.fmodel.r_work(), 1.e-4)

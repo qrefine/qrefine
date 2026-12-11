@@ -83,6 +83,17 @@ def test_rst_file_and_max_atoms_gone():
   src = open(refine.__file__.replace(".pyc", ".py")).read()
   assert "max_atoms" not in src and "rst_file" not in src
 
+def test_unused_parameters_gone():
+  """Parameters that no code read are not defined (a typo-like use is refused
+  by the command line instead of being silently accepted)."""
+  p = qr.get_default_params()
+  for name in ["sf_algorithm", "number_of_macro_cycles", "use_ase_lbfgs",
+               "refine_adp", "shake_sites", "use_convergence_test",
+               "max_r_work_r_free_gap", "opt_log", "pre_opt",
+               "pre_opt_stpmax", "pre_opt_iter", "pre_opt_switch",
+               "pre_opt_gconv"]:
+    assert not hasattr(p.refine, name), name
+
 class _fmodel(object):
   def __init__(self, hl): self.hl = hl
   def hl_coeffs(self): return self.hl
@@ -330,6 +341,100 @@ def test_called_twice():
     assert r1.r_work == r2.r_work and r1.r_free == r2.r_free
     assert r1.sites_cart.rms_difference(r2.sites_cart) == 0
 
+def test_result_fmodel():
+  """
+  The result carries qrefine's final fmodel: it has the reported R factors
+  and the final sites, and the caller's fmodel at result.sites_cart, with
+  the mask of these sites and the scales of result.fmodel, has the same R
+  factors (scaling it again can end in slightly different scales).
+  """
+  from libtbx.test_utils import approx_equal
+  with in_folder("fmodel"):
+    o = objects_like_cli(inputs() + common_args + cctbx_args)
+    r = api.refine(o.model, o.params, fmodel=o.fmodel, working_folder="ase",
+      log=null_out())
+    q = r.fmodel
+    assert q is not o.fmodel
+    assert approx_equal(q.r_work(), r.r_work, 1.e-9)
+    assert approx_equal(q.r_free(), r.r_free, 1.e-9)
+    assert approx_equal(q.xray_structure.sites_cart(), r.sites_cart, 1.e-6)
+    assert q.f_obs().indices().all_eq(o.fmodel.f_obs().indices())
+    fmodel = o.fmodel.deep_copy()
+    xrs = fmodel.xray_structure
+    xrs.set_sites_cart(r.sites_cart)
+    # the mask of the final sites, as qrefine computes it for every cycle
+    fmodel.update_xray_structure(xray_structure = xrs, update_f_calc = True,
+      update_f_mask = True, force_update_f_mask = True)
+    fmodel.update_core(
+      k_mask        = q.k_masks(),
+      k_isotropic   = q.k_isotropic(),
+      k_anisotropic = q.k_anisotropic(),
+      f_part1       = q.f_part1(),
+      f_part2       = q.f_part2())
+    assert approx_equal(fmodel.r_work(), r.r_work, 1.e-9)
+    assert approx_equal(fmodel.r_free(), r.r_free, 1.e-9)
+
+asp_str = """\
+CRYST1   30.000   30.000   30.000  90.00  90.00  90.00 P 1
+ATOM      1  N   ASP A  93      13.490  17.598  11.525  1.00 20.22           N
+ATOM      2  CA  ASP A  93      13.385  19.056  11.518  1.00 18.52           C
+ATOM      3  C   ASP A  93      12.212  19.444  12.405  1.00 19.76           C
+ATOM      4  O   ASP A  93      11.163  19.843  11.913  1.00 16.65           O
+ATOM      5  CB  ASP A  93      13.141  19.538  10.089  1.00 17.74           C
+ATOM      6  CG  ASP A  93      13.075  21.050   9.971  1.00 17.53           C
+ATOM      7  OD1 ASP A  93      %s  1.00 15.19           O
+ATOM      8  OD2 ASP A  93      %s  1.00 25.44           O
+END
+"""
+
+def test_structure_taken_as_is():
+  """
+  api._model_copy: qrefine's model has the caller's structure as it is.
+  Processing renames the symmetric atoms of a side chain to the IUPAC
+  convention (OD1 and OD2 of Asp exchange xyz, B, occupancy, f' and f"); the
+  copy must be in the caller's naming, with every parameter on the atom the
+  caller has it on.
+  """
+  import iotbx.pdb, mmtbx.model
+  from libtbx.test_utils import approx_equal
+  sites = ["12.774  21.519   8.859", "13.323  21.768  10.967"]
+  n_flipped = 0
+  for od1, od2 in [sites, sites[::-1]]:
+    lines = (asp_str % (od1, od2)).splitlines()
+    h = iotbx.pdb.input(source_info=None, lines=lines).construct_hierarchy()
+    if(h.flip_symmetric_amino_acids()): n_flipped += 1
+    model = mmtbx.model.manager(
+      model_input = iotbx.pdb.input(source_info=None, lines=lines),
+      log         = null_out())
+    model.setup_scattering_dictionaries(scattering_table="n_gaussian",
+      d_min=4.0)
+    xrs = model.get_xray_structure()
+    xrs.scatterers()[6].fp = 0.1
+    xrs.scatterers()[6].fdp = 0.2
+    own = api._model_copy(model=model, fmodel=None, map_data=None)
+    x = own.get_xray_structure()
+    assert approx_equal(x.sites_cart(), xrs.sites_cart(), 1.e-6)
+    assert approx_equal(own.get_sites_cart(), model.get_sites_cart(), 1.e-6)
+    assert approx_equal(x.extract_u_iso_or_u_equiv(),
+      xrs.extract_u_iso_or_u_equiv())
+    assert approx_equal(own.get_hierarchy().atoms().extract_b(),
+      model.get_hierarchy().atoms().extract_b())
+    assert approx_equal([x.scatterers()[6].fp, x.scatterers()[6].fdp],
+      [0.1, 0.2])
+    assert approx_equal([x.scatterers()[7].fp, x.scatterers()[7].fdp], [0, 0])
+    # the form factors are those of qrefine's d_min (1.0 without data or
+    # map), not those of the caller's dictionaries (d_min 4.0)
+    ref = model.deep_copy()
+    ref.setup_scattering_dictionaries(scattering_table="n_gaussian",
+      d_min=1.0)
+    def n_terms(m):
+      reg = m.get_xray_structure().scattering_type_registry()
+      return reg.gaussian("O").n_terms()
+    assert n_terms(ref) != n_terms(model), n_terms(model)
+    assert n_terms(own) == n_terms(ref), (n_terms(own), n_terms(ref))
+  # one of the two namings is the one processing renames
+  assert n_flipped == 1, n_flipped
+
 class _failing_restraints(object):
   """Fragment restraints that fail (a QM job that crashed)."""
   def __init__(self, file_name): self.file_name = file_name
@@ -548,10 +653,12 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   test_finalize_refuses()
   test_finalize_modes()
   test_rst_file_and_max_atoms_gone()
+  test_unused_parameters_gone()
   test_resolve_target_name()
   test_refine_refuses_twin()
   test_refine_run_needs_finalized()
   test_n_conformers_required_and_checked()
+  test_structure_taken_as_is()
   setup_fixture()
   test_api_equals_cli_cctbx()
   test_api_equals_cli_mopac()

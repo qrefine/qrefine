@@ -279,8 +279,12 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
     fo.write(pdb_str_poor)
   #
   r_fm = run_fmodel(prefix = prefix, args=[pdb_good, "high_res=2"])
-  r_qr = run_qrefine_in(prefix = prefix, args=[pdb_poor, r_fm.mtz, 
-    "restraints=cctbx", "stpmax=1", "clustering=True"])
+  # stop_on_r_free=False: the test is that the cycles reach the model the
+  # error-free data were computed from; the R-free of its 1 % free set
+  # (5 reflections) at R below 0.01 is noise and would stop them.
+  r_qr = run_qrefine_in(prefix = prefix, args=[pdb_poor, r_fm.mtz,
+    "restraints=cctbx", "stpmax=1", "clustering=True",
+    "stop_on_r_free=False"])
   fmodel = mmtbx.f_model.manager(
     f_obs          = r_fm.f_obs,
     r_free_flags   = r_fm.flags,

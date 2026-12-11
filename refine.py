@@ -413,7 +413,7 @@ def check_model_fmodel_order(model, fmodel, tolerance=1.e-3):
 
 def _result(mode, model, mapper, monitor, r_work=None, r_free=None,
             data_weight=None, restraints_weight_scale=None, n_fev=None,
-            n_cycles=0, cc_mask=None):
+            n_cycles=0, cc_mask=None, fmodel=None):
   """The result of run (see there)."""
   nuclear = monitor.model.get_sites_cart().deep_copy()
   sites_cart = nuclear
@@ -431,6 +431,7 @@ def _result(mode, model, mapper, monitor, r_work=None, r_free=None,
     n_fev                   = n_fev,
     n_cycles                = n_cycles,
     cc_mask                 = cc_mask,
+    fmodel                  = fmodel,
     mode                    = mode,
     model                   = model)
 
@@ -464,6 +465,10 @@ def run(model, fmodel, map_data, params, log, working_folder,
     n_cycles                refinement (refine, real space) or optimization
                             (opt) cycles run
     cc_mask                 final map-model CC (real space only, else None)
+    fmodel                  the final fmodel (refine mode only, else None):
+                            sites_cart, the bulk-solvent mask of these sites
+                            and the scales r_work and r_free are computed
+                            with
     model                   model (nuclear sites)
   """
   assert getattr(params, "finalized", False), "call api.finalize_params first"
@@ -650,7 +655,7 @@ def run(model, fmodel, map_data, params, log, working_folder,
         monitor = monitor, r_work = final_fmodel.r_work(),
         r_free = final_fmodel.r_free(), data_weight = data_weight,
         restraints_weight_scale = restraints_weight_scale, n_fev = r.n_fev,
-        n_cycles = r.n_cycles)
+        n_cycles = r.n_cycles, fmodel = final_fmodel)
     else:
       r = driver.opt(
         params              = params,

@@ -70,7 +70,7 @@ def exercise_plateau():
   """R-free equal within r_tolerance does not move the search: flat R-free
   at ever tighter restraints must not drive the scale up without end."""
   c = weights.controller()
-  scales = feed(c, {1.0: 0.2000, 0.5: 0.1995, 2.0: 0.1995})
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.2100, 2.0: 0.1995})
   assert scales == [1.0, 0.5, 2.0], scales
   assert c.choice().scale == 1.0, c.choice().scale
   # flat above a real improvement: stops one step past it
@@ -78,6 +78,32 @@ def exercise_plateau():
   scales = feed(c, {1.0: 0.2500, 0.5: 0.2600, 2.0: 0.2400, 4.0: 0.2395})
   assert scales == [1.0, 0.5, 2.0, 4.0], scales
   assert c.choice().scale == 2.0, c.choice().scale
+
+def exercise_flat_response():
+  """The start scale and the looser one are both GOOD with R-free equal
+  within r_tolerance: R-free does not tell the weights apart, the start is
+  kept after two trials. Not so when the looser trial is not GOOD or
+  differs by more than the tolerance (either way)."""
+  c = weights.controller()
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.1995, 2.0: 0.1800})
+  assert scales == [1.0, 0.5], scales
+  assert c.choice().scale == 1.0 and c.choice().reason == "best"
+  assert not c.stopped_by_cap()
+  c = weights.controller()
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.2005, 2.0: 0.2100})
+  assert scales == [1.0, 0.5], scales
+  assert c.choice().scale == 1.0, c.choice().scale
+  c = weights.controller()
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.1995, 2.0: 0.2100,
+    math.sqrt(0.5): 0.2050}, bad=(0.5,))
+  assert scales[:3] == [1.0, 0.5, 2.0], scales
+  c = weights.controller()
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.2020, 2.0: 0.2100})
+  assert scales == [1.0, 0.5, 2.0], scales
+  c = weights.controller()
+  scales = feed(c, {1.0: 0.2000, 0.5: 0.1980, 0.25: 0.2100, 2.0: 0.2100})
+  assert scales[:2] == [1.0, 0.5] and len(scales) > 2, scales
+  assert c.choice().scale == 0.5, c.choice().scale
 
 def exercise_both_sides_of_first_good():
   """The 4xcr case: the scale below the start is not GOOD and the halved gap
@@ -177,6 +203,49 @@ def exercise_sites_carried():
   assert c.done()
   assert c.choice().sites_cart == "s1"
 
+def exercise_cycle_stop():
+  """weights.cycle_stop: when the refinement cycles stop and which state is
+  kept."""
+  def feed(states, r_tolerance=0.001):
+    """states: (r_free, good). Returns (number of states used, kept index
+    or None)."""
+    c = weights.cycle_stop(r_tolerance = r_tolerance)
+    n = 0
+    for i, (r_free, good) in enumerate(states):
+      c.record(label=i, r_free=r_free, good=good, sites_cart=None, scale=1.)
+      n += 1
+      if(c.stop()): break
+    best = c.best()
+    return n, (None if best is None else best.label)
+  # R-free rises at once: the first state (refinement start) is kept
+  assert feed([(0.250, True), (0.255, True), (0.240, True)]) == (2, 0)
+  # flat within tolerance: stop, the lower of the two is kept
+  assert feed([(0.2500, True), (0.2495, True), (0.2400, True)]) == (2, 1)
+  # improves by more than the tolerance: go on until it does not
+  assert feed([(0.250, True), (0.245, True), (0.240, True), (0.2405, True),
+    (0.200, True)]) == (4, 2)
+  # all cycles improve: the last is kept, no stop
+  assert feed([(0.250, True), (0.245, True), (0.240, True)]) == (3, 2)
+  # one state only (no weight search): never a stop on the first cycle
+  assert feed([(0.250, True)]) == (1, 0)
+  # a cycle above the bond rmsd limit neither stops nor is kept
+  assert feed([(0.250, True), (0.230, False), (0.2495, True),
+    (0.2, True)]) == (3, 2)
+  assert feed([(0.250, False), (0.260, True), (0.270, True)]) == (3, 1)
+  # no state within the limit: nothing to keep (the caller keeps the last)
+  assert feed([(0.250, False), (0.240, False)]) == (2, None)
+  # the kept state carries what was recorded
+  c = weights.cycle_stop(r_tolerance = 0.001)
+  c.record(label="start", r_free=0.2, good=True, sites_cart="s", scale=4.)
+  c.record(label="0", r_free=0.3, good=True, sites_cart="t", scale=4.)
+  assert c.stop()
+  b = c.best()
+  assert (b.label, b.sites_cart, b.scale, b.r_free) == ("start", "s", 4., 0.2)
+  assert not c.best_is_last()
+  c = weights.cycle_stop(r_tolerance = 0.001)
+  c.record(label="0", r_free=0.3, good=True, sites_cart="t", scale=4.)
+  assert c.best_is_last() and not c.stop()
+
 def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   os.makedirs(prefix, exist_ok=True)
   os.chdir(prefix)
@@ -185,6 +254,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   exercise_minimum_above_start()
   exercise_minimum_below_start()
   exercise_plateau()
+  exercise_flat_response()
   exercise_both_sides_of_first_good()
   exercise_not_good_then_bisect()
   exercise_not_good_then_up()
@@ -193,6 +263,7 @@ def run(prefix = "qrefine_"+os.path.basename(__file__).replace(".py","")):
   exercise_cap()
   exercise_accelerates()
   exercise_sites_carried()
+  exercise_cycle_stop()
 
 if(__name__ == "__main__"):
   run()

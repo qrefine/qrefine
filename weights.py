@@ -24,12 +24,27 @@ and need not be at the bond rmsd limit. The rules:
     not-GOOD trial below while the ratio exceeds sqrt(factor) (the bond rmsd
     limit is approached from the GOOD side), towards any tried scale while
     the ratio exceeds factor (a long step went past the minimum);
+  - flat response: when trial 0 and the looser trial after it are both
+    GOOD with R-free equal within r_tolerance, R-free does not tell the
+    weights apart (usual at high resolution, where the start weight is
+    already in the flat region): done after these two trials, the start
+    scale kept;
   - done when neither side of the best trial has a scale left to try;
   - max_trials caps the search; stopped_by_cap() tells when the cap, not a
     rule, ended it.
 
 The choice is the best trial; without a GOOD trial, the last trial
 (fallback).
+
+Refinement cycles (cycle_stop). The states are the minimized models: the
+choice of the weight search and the model after every refinement cycle. A
+state is GOOD as above. The best state is the first GOOD one, replaced by a
+later GOOD state with a lower R-free. The cycles stop after a GOOD cycle
+that did not lower the R-free of the best state before it by more than
+r_tolerance: at fixed weight further cycles then move the model without
+improving it (at low resolution R-free rises). The best state is the
+result. A cycle that is not GOOD neither stops the cycles nor is kept (the
+restraints weight is scaled up for the next one).
 """
 from __future__ import absolute_import, division, print_function
 import math
@@ -82,9 +97,17 @@ class controller(object):
       if(t.scale / s > f*(1 + _EPS)): up = math.sqrt(s * t.scale)
     return down, up
 
+  def _flat(self):
+    """True for the flat response of the module doc."""
+    if(len(self.trials) < 2): return False
+    t0, t1 = self.trials[0], self.trials[1]
+    return (t0.good and t1.good and t1.scale < t0.scale and
+            abs(t1.r_free - t0.r_free) <= self.r_tolerance)
+
   def _next(self):
     """The scale of the next trial; None: nothing left to try."""
     if(len(self.trials) == 0): return self.start_scale
+    if(self._flat()): return None
     if(self._best() is None):
       # no GOOD trial yet: up, accelerating
       return max(t.scale for t in self.trials) * self.factor**len(self.trials)
@@ -140,3 +163,39 @@ class controller(object):
       reason = "fallback"
     return group_args(scale=t.scale, r_free=t.r_free,
       sites_cart=t.sites_cart, reason=reason)
+
+class cycle_stop(object):
+  """When the refinement cycles stop and which state is kept: see the
+  module doc."""
+
+  def __init__(self, r_tolerance=0.001):
+    self.r_tolerance = r_tolerance
+    self._best = None
+    self._last = None
+    self._stop = False
+
+  def record(self, label, r_free, good, sites_cart, scale):
+    """A state: label (for the log), its R-free, whether it is GOOD, its
+    sites and restraints weight scale."""
+    t = group_args(label=label, r_free=r_free, good=good,
+      sites_cart=sites_cart, scale=scale)
+    self._last = t
+    self._stop = False
+    if(not good): return
+    previous = self._best
+    if(previous is None or r_free < previous.r_free): self._best = t
+    if(previous is not None and
+       not r_free < previous.r_free - self.r_tolerance):
+      self._stop = True
+
+  def stop(self):
+    """True when the state recorded last ends the cycles."""
+    return self._stop
+
+  def best(self):
+    """The state to keep; None without a GOOD state."""
+    return self._best
+
+  def best_is_last(self):
+    """True when the state to keep is the one recorded last."""
+    return self._best is not None and self._best is self._last
