@@ -683,8 +683,9 @@ def refine(model, params, fmodel=None, map_data=None, working_folder="ase",
   Returns group_args(sites_cart, sites_cart_nuclear, r_work, r_free,
   data_weight, restraints_weight_scale, b_rmsd, a_rmsd, n_fev, n_cycles,
   cc_mask, fmodel, mode, model), see refine.run; None with refine.dry_run.
-  sites_cart are in the convention of the scattering table (X-ray X-H
-  lengths with an X-ray table), sites_cart_nuclear the nuclear ones; model
+  sites_cart are in the convention of fmodel (X-ray X-H lengths with an
+  X-ray table, nuclear ones if fmodel calculates structure factors with
+  TAAM), sites_cart_nuclear the nuclear ones; model
   is qrefine's model (nuclear sites, atom order of the input); fmodel is
   qrefine's final fmodel (None without data): a caller that gives its own
   fmodel of sites_cart the scales of this one has the reported R factors.

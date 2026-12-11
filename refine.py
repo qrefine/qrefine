@@ -234,6 +234,13 @@ class hd_mapper(object):
       g_all[j] = g_all[i]
     return g_all
 
+def fmodel_is_taam(fmodel):
+  """
+  True if fmodel calculates structure factors with TAAM (DiSCaMB), which
+  takes nuclear positions of H.
+  """
+  return fmodel.sfg_params.algorithm == "taam"
+
 def show_mapper_excluded(model, mapper, selection_string, log):
   """
   The H that refine.xh_mapper_exclude exempts from the X-H mapper, with
@@ -484,10 +491,16 @@ def run(model, fmodel, map_data, params, log, working_folder,
   #
   # X-H mapper: the model holds nuclear sites, fmodel their scattering view
   # (X-ray X-H lengths with an X-ray table). Not used without fmodel, in
-  # real-space or in opt mode.
+  # real-space or in opt mode, and with TAAM structure factors, which are
+  # calculated from the nuclear sites.
   mapper = None
-  if(fmodel is not None and map_data is None and
-     params.refine.mode == "refine"):
+  use_mapper = (fmodel is not None and map_data is None and
+    params.refine.mode == "refine")
+  if(use_mapper and fmodel_is_taam(fmodel = fmodel)):
+    print("X-H mapper: not used (TAAM structure factors, fmodel sees nuclear "
+      "X-H lengths)", file=log)
+    use_mapper = False
+  if(use_mapper):
     mapper_exclude = None
     if(params.refine.xh_mapper_exclude is not None):
       mapper_exclude = model.selection(

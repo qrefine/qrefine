@@ -230,8 +230,9 @@ refine {
             its input position, scatters from where it is, feels the full \
             data gradient and is written as refined. Meant for H shared \
             between two atoms, as in low-barrier hydrogen bonds. No effect \
-            with the neutron and electron tables, in real-space refinement \
-            and in mode=opt, where nothing is mapped.
+            with the neutron and electron tables, with TAAM structure \
+            factors, in real-space refinement and in mode=opt, where \
+            nothing is mapped.
   freeze {
     selection = None
       .type = str
@@ -268,7 +269,8 @@ write_nuclear_h_positions = False
   .type = bool
   .help = Write the refined nuclear H positions. Default: H positions follow \
           the scattering-table convention, X-ray X-H lengths for X-ray \
-          tables, nuclear for neutron and electron.
+          tables, nuclear for neutron and electron (and with TAAM structure \
+          factors).
 dump_gradients=None
   .type = str
   .help = used for debugging gradients when clustering.
